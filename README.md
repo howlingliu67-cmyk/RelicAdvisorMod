@@ -21,7 +21,7 @@
 - 同系列严格上位替代（如三张拳击手套同时出现）会标「被XX上位替代」且不参与推荐度比较。
 - 面板位置、字号、显示时长等都在 `config.json` / Toys 模组配置页里改。
 
-## 当前实现范围（v1.5.1）
+## 当前实现范围（v1.6.0）
 
 已移植拾星助手的完整推荐引擎：
 
@@ -38,6 +38,7 @@
 - **刷新行**（1.5.0）：有剩余刷新次数时把“刷新”作为一项参与推荐度与首推比较，可提示预计优于/不如当前最佳及概率
 - **地图与难度识别**（1.5.0）：读取房间 MapId / Difficulty，换算地图名与 普通/困难/噩梦/疯狂/极限；支持噩梦摩托头盔加分、极限难度专属加分、按难度取地图进度上限/任务等级
 - **自定义筹码方案**（1.5.0，简化版）：config.json 的 `customScheme` 填 JSON（hero/name/must/recommend/optional/avoid），按档位重排并显示档位标签；详见目录下说明
+- **卡面标注**（1.6.0）：在选筹码窗口的三张候选卡描述前直接写推荐理由，首推卡点亮官方大拇指图标（可在 `annotateCards` 关闭）
 - 按 `[softmax] temperature = 18` 折算推荐度百分比（最大余数法取整）
 
 **仍缺：** 自定义方案的完整参考口径（收入降档、拿不到往后排、刷新行等）、地图 MapId 与拾星助手图名的运行时逐图核验。
@@ -48,7 +49,7 @@
   （`RelicAdvisorMod.dll` / `.pdb` / `RelicAdvisorMod.json` / `config.json` / `data\advisor_data.json`）
 - 重启游戏生效，Toys 模组列表里会显示「筹码推荐助手」。
 - 卸载：关闭游戏后删除该文件夹即可；或在 Toys 里停用。
-- 分发压缩包：`dist/RelicAdvisorMod-1.5.1.zip`（解压到 `mods/` 即可）。
+- 分发压缩包：`dist/RelicAdvisorMod-1.6.0.zip`（解压到 `mods/` 即可）。
 
 ## 配置项（config.json）
 
@@ -66,6 +67,7 @@
 | `sortByPercent` | `true` | 按推荐度排序（关闭则按游戏内顺序） |
 | `debugLog` | `false` | 在加载器日志里输出每次推荐的候选、分值和分项 |
 | `customScheme` | `""` | 自定义筹码方案 JSON（hero/name/must/recommend/optional/avoid），留空不用 |
+| `annotateCards` | `true` | 是否在候选卡上直接写理由并点亮官方大拇指图标 |
 
 ## 许可与来源
 

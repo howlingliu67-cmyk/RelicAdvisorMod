@@ -84,6 +84,11 @@ namespace RelicAdvisorMod
                 "排查用：在載入器日誌中記錄每次推薦的候選、分值與分項。",
                 "Debug: log each recommendation's candidates, scores and parts.",
                 "デバッグ用：各推薦の候補・点数・内訳をログに記録します。"));
+            cfg.SetDefault("annotateCards", true, ConfigDoc.Of(
+                "是否在选筹码窗口的三张候选卡上直接标注理由，并给首推卡显示官方大拇指图标。",
+                "是否在選籌碼視窗的三張候選卡上直接標註理由，並給首推卡顯示官方大拇指圖示。",
+                "Annotate the three candidate cards with reasons and show the official thumbs-up on the top pick.",
+                "候補カードに理由を表示し、最有力候補に公式の親指アイコンを表示します。"));
             cfg.SetDefault("customScheme", "", ConfigDoc.Of(
                 "自定义筹码方案（JSON，留空不用）。格式：{\"hero\":\"角色名\",\"name\":\"方案名\",\"must\":[],\"recommend\":[],\"optional\":[],\"avoid\":[]}；hero 留空适用所有角色。",
                 "自訂籌碼方案（JSON，留空不用）。格式：{\"hero\":\"角色名\",\"name\":\"方案名\",\"must\":[],\"recommend\":[],\"optional\":[],\"avoid\":[]}；hero 留空適用所有角色。",
@@ -122,6 +127,9 @@ namespace RelicAdvisorMod
         private bool _sortByPercent = true;
         private bool _debugLog;
         private string _customScheme = "";
+        private bool _annotateCards = true;
+        private readonly CardAnnotator _annotator = new CardAnnotator();
+        private DateTime _nextAnnotUtc = DateTime.MinValue;
         private string _resolvedMapName;
         private string _resolvedDifficultyName;
 
@@ -150,7 +158,7 @@ namespace RelicAdvisorMod
         private DateTime _hintUntilUtc = DateTime.MinValue;
 
         public override string Name { get { return "筹码推荐助手"; } }
-        public override string Version { get { return "1.5.1"; } }
+        public override string Version { get { return "1.6.0"; } }
         public override string Author { get { return "QianNong"; } }
         public override string Description { get { return "轮到自己选筹码时，在游戏内浮窗给出三张候选的推荐度、首推与理由；支持流派建议、红绿选/不选提示、刷新建议、地图/难度识别、队友与前瞻估值。纯本地运行，不联网、不采集或上传任何数据；只读显示，不修改游戏数据、不代发对局操作。规则数据来自拾星助手（astral-chip-compass，CC BY-SA 4.0；代码移植自其 AGPL-3.0 实现）。"; } }
 
@@ -205,6 +213,7 @@ namespace RelicAdvisorMod
             _sortByPercent = cfg.GetBool("sortByPercent", true);
             _debugLog = cfg.GetBool("debugLog", false);
             _customScheme = cfg.GetString("customScheme", "") ?? "";
+            _annotateCards = cfg.GetBool("annotateCards", true);
         }
 
         private static int ClampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -364,7 +373,6 @@ namespace RelicAdvisorMod
                 }
             }
 
-            if (_result != null && DateTime.UtcNow > _offerUntilUtc) _result = null;
         }
 
         private void ResetMatchState()
@@ -392,6 +400,7 @@ namespace RelicAdvisorMod
 
         private void ClearOffer()
         {
+            try { _annotator.Restore(); } catch { }
             _result = null;
             _cachedText = null;
             _cachedVersion = -1;
@@ -926,10 +935,16 @@ namespace RelicAdvisorMod
             {
                 if (!_enabled)
                 {
+                    _annotator.Restore();
                     _overlay.Hide();
                     return;
                 }
                 var now = DateTime.UtcNow;
+                if (now >= _nextAnnotUtc)
+                {
+                    _nextAnnotUtc = now.AddMilliseconds(150);
+                    UpdateCardAnnotations();
+                }
                 bool inBattle = IsInBattle();
                 if (inBattle && _result != null && now <= _offerUntilUtc)
                 {
@@ -953,6 +968,61 @@ namespace RelicAdvisorMod
                 _overlay.Hide();
                 WarnOnce("draw", ex);
             }
+        }
+
+        private void UpdateCardAnnotations()
+        {
+            if (!_annotateCards || _result == null || _result.Candidates == null || _result.Candidates.Count == 0)
+            {
+                _annotator.Restore();
+                return;
+            }
+            var list = new List<CardAnnotation>();
+            bool rerollTop = _result.Reroll != null && _result.Reroll.IsTop;
+            for (int i = 0; i < _result.Candidates.Count; i++)
+            {
+                var c = _result.Candidates[i];
+                list.Add(new CardAnnotation
+                {
+                    Name = c.Name,
+                    Html = BuildCardReasonHtml(_result, c),
+                    IsTop = c.IsTop && !rerollTop,
+                });
+            }
+            _annotator.Apply(list);
+        }
+
+        private string BuildCardReasonHtml(AdvisorResult res, CandidateResult c)
+        {
+            if (c.Superseded)
+                return "[color=#8A94A6]被" + Escape(c.SupersededBy) + "上位替代[/color]";
+            var verdict = VerdictFor(res, c);
+            string color = verdict == VerdictKind.Avoid ? "#FF5B52" : (c.IsTop ? "#FFD166" : "#B8C4D6");
+            string prefix;
+            if (verdict == VerdictKind.Avoid) prefix = "不建议选：";
+            else if (verdict == VerdictKind.Suggest) prefix = "建议选：";
+            else prefix = "理由：";
+            var tags = new List<string>();
+            if (_showReasons && c.Tags != null)
+            {
+                int limit = _maxReasons > 0 ? _maxReasons : c.Tags.Count;
+                for (int i = 0; i < c.Tags.Count && i < limit; i++)
+                {
+                    if (!string.IsNullOrEmpty(c.Tags[i])) tags.Add(Escape(c.Tags[i]));
+                }
+            }
+            if (tags.Count == 0)
+            {
+                if (verdict == VerdictKind.Avoid && _heroSupportDefault && !_routeAttack)
+                    tags.Add("偏主C，会偏离默认辅助路线");
+                else if (!string.IsNullOrEmpty(c.LookaheadShort)) tags.Add(Escape(c.LookaheadShort));
+                else if (_showPercent) tags.Add("推荐度 " + AdvisorEngine.PercentText(c.ShownPercent, false));
+                else tags.Add("综合适配");
+            }
+            string body = string.Join("；", tags.ToArray());
+            if (verdict != VerdictKind.Avoid && _showPercent)
+                body = AdvisorEngine.PercentText(c.ShownPercent, false) + " · " + body;
+            return "[color=" + color + "]" + prefix + body + "[/color]";
         }
 
         private string BuildPanelText(AdvisorResult res)
@@ -1160,6 +1230,7 @@ namespace RelicAdvisorMod
             GameEvents.HeroSelected -= OnHeroSelected;
             GameEvents.HeroSelectionStarted -= OnHeroSelectionStarted;
             GameEvents.MatchSuccess -= OnMatchSuccess;
+            try { _annotator.Restore(); } catch { }
             _overlay.Clear();
         }
 

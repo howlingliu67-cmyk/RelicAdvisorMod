@@ -11,6 +11,7 @@
   "sortByPercent": true,
   "debugLog": false,
   "customScheme": "",
+  "annotateCards": true,
   "_comments": {
     "enabled": {
       "zh-Hans": "总开关：关闭后不再计算与显示筹码推荐。",
@@ -83,6 +84,12 @@
       "zh-Hant": "自訂籌碼方案（JSON，留空不用）。格式：{\"hero\":\"角色名\",\"name\":\"方案名\",\"must\":[],\"recommend\":[],\"optional\":[],\"avoid\":[]}；hero 留空適用所有角色。",
       "en": "Custom chip plan (JSON, empty disables). Format: {\"hero\":\"hero name\",\"name\":\"plan name\",\"must\":[],\"recommend\":[],\"optional\":[],\"avoid\":[]}; empty hero applies to all.",
       "ja": "カスタムチップ方案（JSON、空で無効）。形式：{\"hero\":\"キャラ名\",\"name\":\"方案名\",\"must\":[],\"recommend\":[],\"optional\":[],\"avoid\":[]}。hero が空なら全キャラに適用。"
+    },
+    "annotateCards": {
+      "zh-Hans": "是否在选筹码窗口的三张候选卡上直接标注理由，并给首推卡显示官方大拇指图标。",
+      "zh-Hant": "是否在選籌碼視窗的三張候選卡上直接標註理由，並給首推卡顯示官方大拇指圖示。",
+      "en": "Annotate the three candidate cards with reasons and show the official thumbs-up on the top pick.",
+      "ja": "候補カードに理由を表示し、最有力候補に公式の親指アイコンを表示します。"
     }
   }
 }
