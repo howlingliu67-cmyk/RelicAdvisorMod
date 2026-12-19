@@ -158,9 +158,9 @@ namespace RelicAdvisorMod
         private DateTime _hintUntilUtc = DateTime.MinValue;
 
         public override string Name { get { return "筹码推荐助手"; } }
-        public override string Version { get { return "1.6.0"; } }
+        public override string Version { get { return "1.6.5"; } }
         public override string Author { get { return "QianNong"; } }
-        public override string Description { get { return "轮到自己选筹码时，在游戏内浮窗给出三张候选的推荐度、首推与理由；支持流派建议、红绿选/不选提示、刷新建议、地图/难度识别、队友与前瞻估值。纯本地运行，不联网、不采集或上传任何数据；只读显示，不修改游戏数据、不代发对局操作。规则数据来自拾星助手（astral-chip-compass，CC BY-SA 4.0；代码移植自其 AGPL-3.0 实现）。"; } }
+        public override string Description { get { return "轮到自己选筹码时，在候选卡上直接标注推荐理由与推荐度，并给首推卡点亮官方大拇指；支持流派建议、红绿选/不选提示、刷新建议与更优概率、地图/难度识别、队友与前瞻估值、自定义方案。纯本地运行，不联网、不采集或上传任何数据；只读显示，不修改游戏数据、不代发对局操作。规则数据来自拾星助手（astral-chip-compass，CC BY-SA 4.0；代码移植自其 AGPL-3.0 实现）。"; } }
 
         public override void OnInitialize()
         {
@@ -714,7 +714,7 @@ namespace RelicAdvisorMod
                 sb.Append("\n[color=#9AA7B8]未收录角色定位：按角色特性正常推荐[/color]");
             }
             _hintText = sb.ToString();
-            _hintUntilUtc = _displaySeconds > 0 ? DateTime.UtcNow.AddSeconds(Math.Max(_displaySeconds, 60)) : DateTime.UtcNow.AddSeconds(600);
+            _hintUntilUtc = DateTime.UtcNow.AddSeconds(20);
         }
 
         private void UpdateRouteAfterFirstPick()
@@ -946,7 +946,8 @@ namespace RelicAdvisorMod
                     UpdateCardAnnotations();
                 }
                 bool inBattle = IsInBattle();
-                if (inBattle && _result != null && now <= _offerUntilUtc)
+                // 开启卡面标注时，推荐信息直接写在候选卡上，不再弹左上角悬浮推荐窗，避免重复
+                if (inBattle && _result != null && now <= _offerUntilUtc && !_annotateCards)
                 {
                     if (_cachedText == null || _cachedVersion != _resultVersion)
                     {
@@ -984,12 +985,24 @@ namespace RelicAdvisorMod
                 var c = _result.Candidates[i];
                 list.Add(new CardAnnotation
                 {
-                    Name = c.Name,
+                    Name = !string.IsNullOrEmpty(c.InputName) ? c.InputName : c.Name,
+                    AltName = c.Name,
                     Html = BuildCardReasonHtml(_result, c),
                     IsTop = c.IsTop && !rerollTop,
                 });
             }
-            _annotator.Apply(list);
+            bool showReroll = _result.Reroll != null && _result.Reroll.HasReroll;
+            string rerollText = "";
+            if (showReroll)
+            {
+                bool bestIsReroll = _result.Reroll.IsTop;
+                string col = bestIsReroll ? "#FFD166" : "#9AA7B8";
+                int pb = (int)Math.Round(Math.Max(0.0, Math.Min(1.0, _result.Reroll.PBetter)) * 100.0);
+                string pbText = pb <= 0 ? "0%" : (pb >= 100 ? "100%" : pb.ToString() + "%");
+                rerollText = "[color=" + col + "][b]" + (bestIsReroll ? "建议刷新" : "不建议刷新") + "[/b][/color]\n[color=" + col + "]更优概率 " + pbText + "[/color]";
+            }
+            int hintFs = Math.Max(12, _fontSize - 4);
+            _annotator.Apply(list, showReroll, rerollText, hintFs);
         }
 
         private string BuildCardReasonHtml(AdvisorResult res, CandidateResult c)
