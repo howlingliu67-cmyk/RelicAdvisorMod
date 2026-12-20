@@ -15,10 +15,10 @@ namespace RelicAdvisorMod
     }
 
     /// <summary>
-    /// 在游戏选筹码窗口的候选卡上直接做标记：首推卡显示官方大拇指图标，每张卡描述前插入推荐理由。
-    /// 只改描述文本与图标可见性，窗口关闭/选完/关闭功能时恢复原样。
+    /// 在游戏选筹码窗口的候选卡上做标记：描述前插入紧凑的单行理由，首推卡点亮官方大拇指图标，并在刷新按钮下方显示刷新建议。
+    /// 不改动游戏卡面的标题；窗口关闭/选完/关闭功能时恢复原样。
     /// 游戏每次发新一组筹码时会复用同一批 UIRelic_Button_Item 控件并重新渲染标题/描述/图标，
-    /// 所以备份不能按控件实例永久缓存：每轮都要确认控件里还是我们写过的内容，否则重新读取游戏刚渲染的数据。
+    /// 所以备份不能按控件实例永久缓存：每轮都要确认控件里还是原来的内容，否则重新读取游戏刚渲染的数据。
     /// </summary>
     internal sealed class CardAnnotator
     {
@@ -55,6 +55,11 @@ namespace RelicAdvisorMod
             _rerollParent = null;
         }
 
+        private static string GetTitleText(UIRelic_Button_Item it)
+        {
+            return it != null && it.txt_tltle != null ? (it.txt_tltle.text ?? "") : "";
+        }
+
         private static string GetDescText(UIRelic_Button_Item it)
         {
             return it != null && it.txt_Desc != null ? (it.txt_Desc.text ?? "") : "";
@@ -63,11 +68,6 @@ namespace RelicAdvisorMod
         private static bool GetVisible(GImage img)
         {
             return img != null && img.visible;
-        }
-
-        private static string GetTitleText(UIRelic_Button_Item it)
-        {
-            return it != null && it.txt_tltle != null ? (it.txt_tltle.text ?? "") : "";
         }
 
         private static bool TitleMatches(CardAnnotation ann, string title)
@@ -81,7 +81,7 @@ namespace RelicAdvisorMod
         private static bool IsStillAnnotated(Backup b)
         {
             if (b == null || !b.Annotated || b.Item == null || b.Item.isDisposed) return false;
-            // 标题也可能被游戏重新渲染（例如两个筹码描述相同），所以标题也要核对
+            // 标题或描述被游戏重新渲染（换了一组筹码）就认为旧备份失效
             return GetTitleText(b.Item) == (b.Title ?? "")
                 && GetDescText(b.Item) == (b.AppliedDesc ?? "")
                 && GetVisible(b.Item.txt_Recommend) == b.AppliedRecVis
